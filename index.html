@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
-<title>실거래·매물 비교</title>
+<title>적정 월세 계산기</title>
 <style>
 :root{--bg:#f4f5f2;--card:#fff;--ink:#17211c;--sub:#5d6a63;--line:#dde2dc;--accent:#0f6b50;--soft:#e4f0ea;--warn:#b23a2b;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111512;--card:#1a201c;--ink:#e8eee9;--sub:#9aa8a0;--line:#2e3832;--accent:#5cc9a3;--soft:#1f3329;--warn:#ff8a78;color-scheme:dark}}
@@ -35,89 +35,178 @@ th{color:var(--sub);font-weight:500;font-size:13px}
 .bad{color:var(--warn)}
 .ok{color:var(--accent)}
 select,button,.full{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;font-size:16px}
-button{background:var(--accent);color:var(--card);font-weight:700;margin-top:8px;cursor:pointer}
+button:not(.del){background:var(--accent);color:var(--card);font-weight:700;margin-top:8px;cursor:pointer}
 button:disabled{opacity:.5}
 .chk{display:flex;gap:8px;align-items:center}
 .chk input{flex:0;width:18px;height:18px}
 tbody.pick tr{cursor:pointer}
 .go{display:block;text-align:center;text-decoration:none;color:var(--accent);background:var(--soft);border:1px solid var(--accent);border-radius:10px;padding:11px;margin-top:8px;font-weight:700}
-textarea{width:100%;min-height:96px;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
-summary{font-weight:700;cursor:pointer}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.box{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
-.box b{display:block;font-size:18px}
-.del{width:auto;margin:0;padding:2px 8px;background:none;color:var(--sub);border:1px solid var(--line)}
-.chk input{appearance:auto;-webkit-appearance:checkbox;flex:0 0 18px}
-button:not(.del){background:var(--accent);color:#fff}
-@media (prefers-color-scheme:dark){button:not(.del){color:#06231a}}
+body{font-size:14px;line-height:1.35}
+main{padding:6px 8px 12px}
+h1{font-size:17px;margin:0 0 6px}
+h1 img{width:28px;height:28px}
+h2{font-size:14px;margin:0 0 4px}
+section{padding:8px 10px;margin-bottom:6px;border-radius:10px}
+.r{display:flex;align-items:center;gap:8px;margin-top:4px}
+.r label{flex:0 0 62px;margin:0;font-size:13px}
+.r>select,.r>input,.r>.in{flex:1;min-width:0;width:auto}
+label{margin:4px 0 2px;font-size:13px}
+select,.full{padding:4px 8px;border-radius:8px;min-height:34px}
+input{padding:5px 0;font-size:16px}
+.in{border-radius:8px;padding:0 8px}
+.won{min-height:0;font-size:12px}
+button,.go{padding:6px;margin-top:4px;border-radius:8px}
+.big{padding:6px}
+.big .v{font-size:24px;line-height:1.2}
+.small{font-size:12px}
+th,td{padding:3px 2px;font-size:13px}
+summary{font-weight:700;cursor:pointer;padding:2px 0}
+.chk{margin-top:4px}
+.chk input{appearance:auto;-webkit-appearance:checkbox;flex:0 0 16px;width:16px;height:16px}
+.verdict{margin-top:4px}
+p{margin:4px 0}
+textarea{width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+button.del{width:auto;margin:0;padding:1px 8px;background:none;color:var(--sub);border:1px solid var(--line)}
+[hidden]{display:none!important}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+label.go{cursor:pointer;color:var(--accent)}
+.shot{display:inline-block;margin:6px 8px 0 0;text-align:center}
+.shot img{display:block;width:72px;height:96px;object-fit:cover;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+#view{position:fixed;inset:0;background:#000d;overflow:auto;padding:12px;z-index:9}
+#view img{display:block;max-width:100%;margin:auto}
 </style>
 </head>
 <body>
 <main>
-<h1><img src="apple-touch-icon.png" alt="" width="40" height="40" style="vertical-align:middle;border-radius:10px;margin-right:10px">실거래·매물 비교</h1>
-
-<details id="loader" open style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px">
-  <summary>① 실거래 자료 불러오기</summary>
-  <label for="gu">구·군</label><select id="gu"></select>
-  <a class="go" href="https://www.data.go.kr/data/15126474/openapi.do" target="_blank" rel="noopener">인증키 신청 바로가기 ↗</a>
-  <label for="key">data.go.kr 인증키</label><input class="full" id="key" type="password" autocomplete="off">
-  <button id="load" type="button">최근 12개월 불러오기</button>
-  <a class="go" href="https://rt.molit.go.kr/pt/xls/xls.do?mobileAt=" target="_blank" rel="noopener">국토부 CSV 받기 바로가기 ↗</a>
-  <label for="csv">또는 전월세 CSV 파일</label><input class="full" id="csv" type="file" accept=".csv">
-</details>
-<div class="small" id="status" aria-live="polite" style="margin:-4px 0 10px"></div>
+<h1><img src="apple-touch-icon.png" alt="" width="40" height="40" style="vertical-align:middle;border-radius:10px;margin-right:10px">적정 월세 계산기</h1>
 
 <section>
-  <h2>② 아파트 선택</h2>
-  <label for="dong">동</label><select id="dong"></select>
-  <label for="find">아파트 이름 검색</label><input class="full" id="find" type="search">
-  <label for="apt">아파트</label><select id="apt"></select>
-  <label for="area">전용면적</label><select id="area"></select>
-  <label class="chk"><input type="checkbox" id="blank"> 계약구분 미기재 포함 (재계약이 섞일 수 있음)</label>
+  <h2>아파트 최근 신규 계약 (재계약 제외)</h2>
+  <details id="src"><summary>자료 불러오기 (인증키·CSV)</summary>
+  <a class="go" href="https://www.data.go.kr/data/15126474/openapi.do" target="_blank" rel="noopener">인증키 신청 바로가기 ↗</a>
+  <label for="key">data.go.kr 인증키 (아파트 전월세 실거래가)</label>
+  <input class="full" id="key" type="password" autocomplete="off">
+  <button id="load" type="button">최근 12개월 불러오기</button>
+  <a class="go" href="https://rt.molit.go.kr/pt/xls/xls.do?mobileAt=" target="_blank" rel="noopener">국토부 CSV 받기 바로가기 ↗</a>
+  <div class="small">아파트 · 전월세 · 부산광역시를 선택해 CSV로 받으세요.</div>
+  <label for="csv">또는 국토부에서 받은 전월세 CSV 파일</label>
+  <input class="full" id="csv" type="file" accept=".csv">
+  </details>
+  <div class="r"><label for="gu">구·군</label><select id="gu"></select></div>
+  <div class="r"><label for="dong">동</label><select id="dong"></select></div>
+  <div class="small" id="status" aria-live="polite"></div>
+  <div class="r"><label for="find">검색</label><input class="full" id="find" type="search"></div>
+  <button type="button" id="addApt" hidden></button>
+  <div class="r"><label for="apt">아파트</label><select id="apt"></select></div>
+  <div class="r"><label for="area">면적</label><select id="area"></select></div>
+  <label class="chk"><input type="checkbox" id="blank"> 계약구분 미기재도 포함 (재계약이 섞일 수 있음)</label>
+  <h2 style="margin-top:14px">전세 최근 5건</h2>
+  <table><thead><tr><th>계약일</th><th>면적·층</th><th>전세금</th></tr></thead><tbody class="pick" id="jList"></tbody></table>
+  <h2 style="margin-top:14px">월세 최근 5건</h2>
+  <table><thead><tr><th>계약일</th><th>면적·층</th><th>보증금 / 월세</th></tr></thead><tbody class="pick" id="wList"></tbody></table>
+  <div class="small">거래를 누르면 계산기에 금액이 들어갑니다. 호가 매물이 아닌 신고된 실거래이며, 신고 기한 때문에 최근 계약은 늦게 보일 수 있습니다.</div>
+  <h2 style="margin-top:10px">현재 매물</h2>
+  <div class="two"><a class="go" id="navJ" target="_blank" rel="noopener">전세 매물 보기 ↗</a><a class="go" id="navW" target="_blank" rel="noopener">월세 매물 보기 ↗</a></div>
+  <label class="go" for="shot">📷 매물 스크린샷 저장</label>
+  <input id="shot" type="file" accept="image/*" multiple hidden>
+  <div id="shots"></div>
+  <div class="small" id="shotMsg"></div>
+  <textarea id="paste" rows="2" aria-label="매물 입력" placeholder="매물 화면을 복사해 그대로 붙여넣으세요"></textarea>
+  <button id="add" type="button">매물 추가</button>
+  <div class="small" id="addMsg"></div>
+  <table><tbody class="pick" id="askList"></tbody></table>
+</section>
+
+<section>
+  <div class="r"><label for="jeonse">전세금</label><div class="in"><input id="jeonse" inputmode="numeric" value="30,000"><span class="u">만원</span></div></div>
+  <div class="won" id="jeonseWon"></div>
+  <div class="r"><label for="dep">보증금</label><div class="in"><input id="dep" inputmode="numeric" value="3,000"><span class="u">만원</span></div></div>
+  <div class="won" id="depWon"></div>
 </section>
 
 <section class="big" aria-live="polite">
-  <h2>실거래 vs 현재 매물 (전세 환산)</h2>
-  <div class="two">
-    <div class="box"><span class="small">실거래 중간값</span><b id="realMed">-</b><span class="small" id="realN"></span></div>
-    <div class="box"><span class="small">매물 중간값</span><b id="askMed">-</b><span class="small" id="askN"></span></div>
-  </div>
-  <div class="verdict" id="gap"></div>
-  <div class="small" id="gapNote"></div>
+  <div class="small">적정 월세 범위</div>
+  <div class="v" id="range">-</div>
+  <div class="small" id="rangeNote"></div>
 </section>
 
-<section>
-  <h2>③ 현재 매물 입력</h2>
-  <a class="go" id="naver" target="_blank" rel="noopener">네이버에서 매물 보기 ↗</a>
-  <label for="paste">한 줄에 하나씩 (예: 전세 3억 5,000 / 월세 3,000/110)</label>
-  <textarea id="paste"></textarea>
-  <button id="add" type="button">매물 추가</button>
-  <div class="small" id="addMsg"></div>
-  <table><thead><tr><th>매물</th><th>전세 환산</th><th>실거래 대비</th><th></th></tr></thead><tbody id="askList"></tbody></table>
-</section>
+<section><details><summary>계산 기준</summary>
+  <label for="base">한국은행 기준금리</label>
+  <div class="in"><input id="base" inputmode="decimal" value="3.25"><span class="u">%</span></div>
+  <div class="small" id="capNote"></div>
+  <label for="cost">내 자금 금리 (전세대출 또는 예금 금리)</label>
+  <div class="in"><input id="cost" inputmode="decimal" value="4.0"><span class="u">%</span></div>
+  <div class="small">4.0%는 예시값입니다. 실제 적용받는 금리로 바꾸세요.</div>
+</details></section>
 
 <section>
-  <h2>전세 신규 실거래 최근 5건</h2>
-  <table><thead><tr><th>계약일</th><th>면적·층</th><th>전세금</th></tr></thead><tbody id="jList"></tbody></table>
-  <h2 style="margin-top:14px">월세 신규 실거래 최근 5건</h2>
-  <table><thead><tr><th>계약일</th><th>면적·층</th><th>보증금 / 월세</th></tr></thead><tbody id="wList"></tbody></table>
+  <h2>제시받은 월세 검토</h2>
+  <div class="r"><label for="offer">제시 월세</label><div class="in"><input id="offer" inputmode="decimal" placeholder="예: 120"><span class="u">만원</span></div></div>
+  <div class="verdict" id="verdict"></div>
 </section>
 
-<section>
-  <h2>환산 기준</h2>
-  <label for="rate">전월세 전환율</label>
-  <div class="in"><input id="rate" inputmode="decimal" value="5.25"><span class="u">%</span></div>
-  <div class="small">기본값 5.25%는 법정 상한(2026년 11월 26일 기준금리 3.25% + 2%p)입니다. 시장 전환율을 알면 바꾸세요.</div>
-  <label for="dep">월세 보증금을 이 금액으로 하면</label>
-  <div class="in"><input id="dep" inputmode="numeric" value="3,000"><span class="u">만원</span></div>
-  <div class="verdict" id="fair"></div>
-</section>
-<p class="small">신고된 실거래와 직접 입력한 호가를 비교한 참고값입니다. 층·향·수리 상태는 반영하지 않습니다.</p>
+<section><details><summary>보증금별 월세</summary>
+  <table>
+    <thead><tr><th>보증금</th><th>내 금리 기준</th><th>법정 상한</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</details></section>
+
+<p class="small">법정 상한은 '연 10%'와 '기준금리 + 2%p' 중 낮은 값이며, 계약 기간 중이나 갱신 때 보증금을 월세로 바꾸는 경우에 적용됩니다. 신규 계약은 시세에 따라 합의합니다. 기준금리 3.25%는 2026년 11월 26일 결정 기준입니다.</p>
 </main>
+<div id="view" hidden><img id="viewImg" alt="스크린샷 크게 보기"></div>
 <script>
 const $=id=>document.getElementById(id);
+const ids=['jeonse','dep','base','cost','offer'];
 const num=id=>{const v=parseFloat($(id).value.replace(/,/g,''));return isFinite(v)&&v>=0?v:NaN};
-const korean=v=>{v=Math.round(v);const e=Math.floor(v/10000),m=v%10000;return((e?e+'억 ':'')+(m?m.toLocaleString()+'만':'')||'0').trim()+'원'};
+const money=v=>v.toLocaleString('ko-KR',{maximumFractionDigits:1})+'만원';
+const korean=v=>{if(!isFinite(v))return'';const e=Math.floor(v/10000),m=Math.round(v%10000);return((e?e+'억 ':'')+(m?m.toLocaleString()+'만':'')||'0')+'원'};
+const monthly=(j,d,r)=>Math.max(0,j-d)*r/100/12;
+
+function render(){
+  const j=num('jeonse'),d=num('dep'),b=num('base'),c=num('cost'),o=num('offer');
+  $('jeonseWon').textContent=korean(j);
+  $('depWon').textContent=korean(d);
+  const cap=isFinite(b)?Math.min(10,b+2):NaN;
+  $('capNote').textContent=isFinite(cap)?`법정 전환율 상한: ${+cap.toFixed(2)}%`:'';
+  $('verdict').textContent='';$('rows').innerHTML='';
+  if(![j,d,cap,c].every(isFinite)||d>j){
+    $('range').textContent='-';
+    $('rangeNote').textContent=d>j?'월세 보증금이 전세금보다 큽니다.':'값을 모두 입력해 주세요.';
+    return;
+  }
+  const a=monthly(j,d,c),m=monthly(j,d,cap),lo=Math.min(a,m);
+  const f=v=>v.toLocaleString('ko-KR',{maximumFractionDigits:1});
+  $('range').textContent=c<cap?`${f(lo)}~${f(m)}만원`:money(m);
+  $('rangeNote').textContent=c<cap
+    ?`아래값: 내 금리 ${c}% · 위값: 법정 상한 ${+cap.toFixed(2)}%`
+    :`내 금리가 상한 이상이라 상한(${+cap.toFixed(2)}%) 월세가 전세보다 유리하거나 같습니다.`;
+
+  if(isFinite(o)){
+    const el=$('verdict');
+    if(j===d){el.textContent='전환하는 금액이 없어 비교할 수 없습니다.';el.className='verdict'}
+    else{
+      const rate=o*12/(j-d)*100;
+      const over=o>m+0.0001;
+      const msg=over?`상한보다 월 ${money(o-m)} 많습니다.`
+        :o>a?'상한 이내지만, 내 금리로는 전세가 유리합니다.'
+        :'상한 이내이고, 전세보다 부담이 적거나 같습니다.';
+      el.textContent=`실제 전환율 ${rate.toFixed(2)}% · ${msg}`;
+      el.className='verdict '+(over||o>a?'bad':'ok');
+    }
+  }
+  const list=[...new Set([0,.1,.2,.3,.5,.7].map(p=>Math.round(j*p/100)*100).concat(d))].filter(v=>v<=j).sort((x,y)=>x-y);
+  $('rows').innerHTML=list.map(v=>`<tr><td>${korean(v)}</td><td>${money(monthly(j,v,c))}</td><td>${money(monthly(j,v,cap))}</td></tr>`).join('');
+}
+
+try{const s=JSON.parse(localStorage.getItem('wolse')||'{}');ids.forEach(i=>{if(typeof s[i]==='string')$(i).value=s[i]})}catch(e){}
+ids.forEach(i=>{
+  $(i).addEventListener('input',()=>{
+    render();
+    try{localStorage.setItem('wolse',JSON.stringify(Object.fromEntries(ids.map(k=>[k,$(k).value]))))}catch(e){}
+  });
+});
+['jeonse','dep'].forEach(i=>$(i).addEventListener('blur',()=>{const v=num(i);if(isFinite(v))$(i).value=v.toLocaleString('ko-KR')}));
 const GU={26110:'중구',26140:'서구',26170:'동구',26200:'영도구',26230:'부산진구',26260:'동래구',26290:'남구',26320:'북구',26350:'해운대구',26380:'사하구',26410:'금정구',26440:'강서구',26470:'연제구',26500:'수영구',26530:'사상구',26710:'기장군'};
 let deals=[],shown=[];
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -174,7 +263,7 @@ async function loadCsv(){
   if(!deals.some(d=>d.gu===guName())){const c=Object.keys(GU).find(c=>deals.some(d=>d.gu===GU[c]));if(c)$('gu').value=c}
   say(`파일에서 ${deals.length.toLocaleString()}건을 불러왔습니다.`);fillDongs();
 }
-const aptKey=d=>d.apt+' ('+d.dong+')';
+const aptKey=d=>d.apt+(d.dong?' ('+d.dong+')':'');
 const guName=()=>GU[$('gu').value];
 const inArea=d=>d.gu===guName()&&(!$('dong').value||d.dong===$('dong').value);
 function fillDongs(){
@@ -182,11 +271,16 @@ function fillDongs(){
   $('dong').innerHTML='<option value="">전체 동</option>'+list.map(v=>`<option>${esc(v)}</option>`).join('');
   fillApts();
 }
+let custom=[];
+try{custom=JSON.parse(localStorage.getItem('customApts')||'[]')||[]}catch(e){}
 function fillApts(){
   const q=$('find').value.replace(/\s/g,'');
-  const list=[...new Set(deals.filter(inArea).map(aptKey))].filter(a=>a.replace(/\s/g,'').includes(q)).sort((a,b)=>a.localeCompare(b,'ko'));
-  $('apt').innerHTML=`<option value="">${deals.some(inArea)?list.length+'개 단지에서 선택':'먼저 자료를 불러오세요'}</option>`+list.map(a=>`<option>${esc(a)}</option>`).join('');
+  const list=[...new Set(deals.filter(inArea).concat(custom.filter(inArea)).map(aptKey))].filter(a=>a.replace(/\s/g,'').includes(q)).sort((a,b)=>a.localeCompare(b,'ko'));
+  $('apt').innerHTML=`<option value="">${list.length?list.length+'개 단지에서 선택':(q?'목록에 없습니다':'자료를 불러오거나 이름을 입력하세요')}</option>`+list.map(a=>`<option>${esc(a)}</option>`).join('');
   if(q&&list.length===1)$('apt').selectedIndex=1;
+  const name=$('find').value.trim();
+  $('addApt').hidden=!name||list.some(a=>a.replace(/ \([^)]*\)$/,'').replace(/\s/g,'')===q);
+  $('addApt').textContent=`'${name}' 직접 추가`;
   fillAreas();
 }
 function fillAreas(){
@@ -195,70 +289,119 @@ function fillAreas(){
   $('area').innerHTML='<option value="">전체 면적</option>'+areas.map(v=>`<option value="${v}">전용 ${v}㎡</option>`).join('');
   showDeals();
 }
-
+function showDeals(){
+  const a=$('apt').value,m=$('area').value,blank=$('blank').checked;
+  const base=deals.filter(d=>inArea(d)&&aptKey(d)===a&&(!m||Math.floor(d.area)===+m)&&(d.type==='신규'||(blank&&(!d.type||d.type==='-')))).sort((x,y)=>y.date.localeCompare(x.date));
+  shown=[];
+  const rows=isW=>base.filter(d=>(d.rent>0)===isW).slice(0,5).map(d=>{
+    const i=shown.push(d)-1;
+    return `<tr data-i="${i}" tabindex="0"><td>${d.date.slice(2,4)}.${d.date.slice(4,6)}.${d.date.slice(6)}</td><td>${Math.floor(d.area)}㎡ · ${esc(d.floor)}층</td><td>${korean(d.dep)}${isW?' / '+d.rent.toLocaleString()+'만':''}</td></tr>`;
+  }).join('')||`<tr><td colspan="3">${a?'해당하는 신규 계약이 없습니다.':'아파트를 선택하세요.'}</td></tr>`;
+  $('jList').innerHTML=rows(false);$('wList').innerHTML=rows(true);
+  showAsks();
+}
 let asks={};
-try{asks=JSON.parse(localStorage.getItem('asks')||'{}')}catch(e){}
+try{asks=JSON.parse(localStorage.getItem('asks')||'{}')||{}}catch(e){}
 const saveAsks=()=>{try{localStorage.setItem('asks',JSON.stringify(asks))}catch(e){}};
-const askKey=()=>$('apt').value?[$('gu').value,$('apt').value,$('area').value].join('|'):'';
-const median=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
-const conv=(d,r)=>d.dep+d.rent*1200/r;
-
-// "3억 5,000" "3억5천" "35000" -> 만원
+const askKey=()=>$('apt').value?$('gu').value+'|'+$('apt').value:'';
 function won(t){
-  t=t.replace(/[,\s원]/g,'');
-  let m=t.match(/^(?:(\d+(?:\.\d+)?)억)?(?:(\d+)천(?!\d))?(\d+)?만?$/);
+  const m=t.replace(/[,\s원]/g,'').match(/^(?:(\d+(?:\.\d+)?)억)?(?:(\d+)천(?!\d))?(\d+)?만?$/);
   if(!m||!(m[1]||m[2]||m[3]))return NaN;
   return (+m[1]||0)*10000+(+m[2]||0)*1000+(+m[3]||0);
 }
 function parseAsk(line){
   const m=line.trim().match(/^(전세|월세)\s*(.+)$/);if(!m)return null;
   if(m[1]==='전세'){const dep=won(m[2]);return dep>0?{dep,rent:0}:null}
-  const p=m[2].split('/');if(p.length!==2)return null;
-  const dep=won(p[0]),rent=won(p[1]);return dep>=0&&rent>0?{dep,rent}:null;
+  const q=m[2].split('/');if(q.length!==2)return null;
+  const dep=won(q[0]),rent=won(q[1]);return dep>=0&&rent>0?{dep,rent}:null;
 }
-
-function showDeals(){
-  const a=$('apt').value,m=$('area').value,blank=$('blank').checked,r=num('rate');
-  const base=deals.filter(d=>inArea(d)&&aptKey(d)===a&&(!m||Math.floor(d.area)===+m)&&(d.type==='신규'||(blank&&(!d.type||d.type==='-')))).sort((x,y)=>y.date.localeCompare(x.date));
-  const recent=[];
-  const rows=isW=>{const l=base.filter(d=>(d.rent>0)===isW).slice(0,5);recent.push(...l);return l.map(d=>`<tr><td>${d.date.slice(2,4)}.${d.date.slice(4,6)}.${d.date.slice(6)}</td><td>${Math.floor(d.area)}㎡ · ${esc(d.floor)}층</td><td>${korean(d.dep)}${isW?' / '+d.rent.toLocaleString()+'만':''}</td></tr>`).join('')||`<tr><td colspan="3">${a?'해당하는 신규 계약이 없습니다.':'아파트를 선택하세요.'}</td></tr>`};
-  $('jList').innerHTML=rows(false);$('wList').innerHTML=rows(true);
-  $('naver').href='https://search.naver.com/search.naver?query='+encodeURIComponent((a?$('dong').value+' '+a.replace(/ \(.*/,''):'부산 '+guName())+' 아파트 전세 월세 매물');
-
-  const ok=r>0,list=asks[askKey()]||[];
-  const real=ok&&m?median(recent.map(d=>conv(d,r))):NaN;
-  const ask=ok&&m?median(list.map(d=>conv(d,r))):NaN;
-  $('realMed').textContent=isFinite(real)?korean(real):'-';
-  $('askMed').textContent=isFinite(ask)?korean(ask):'-';
-  $('realN').textContent=isFinite(real)?recent.length+'건':'';
-  $('askN').textContent=isFinite(ask)?list.length+'건':'';
-  const g=$('gap');g.textContent='';g.className='verdict';
-  if(isFinite(real)&&isFinite(ask)){
-    const p=(ask/real-1)*100;
-    g.textContent=Math.abs(p)<0.05?'매물 호가가 실거래와 같은 수준입니다.':`매물 호가가 실거래보다 ${Math.abs(p).toFixed(1)}% ${p>0?'높습니다':'낮습니다'}.`;
-    g.className='verdict '+(p>0?'bad':'ok');
+function showAsks(){
+  const a=$('apt').value;
+  const nm=a?a.replace(/^(.*) \((.*)\)$/,'$2 $1'):'부산 '+guName()+' 아파트';
+  [['navJ','전세'],['navW','월세']].forEach(([id,t])=>$(id).href='https://search.naver.com/search.naver?query='+encodeURIComponent(nm.trim()+' '+t+' 매물'));
+  showShots();
+  $('askList').innerHTML=(asks[askKey()]||[]).map((d,i)=>`<tr data-a="${i}" tabindex="0"><td>${d.rent?'월세':'전세'}</td><td>${korean(d.dep)}${d.rent?' / '+d.rent.toLocaleString()+'만':''}</td><td><button type="button" class="del" data-d="${i}" aria-label="삭제">×</button></td></tr>`).join('');
+}
+function extractAsks(text){
+  const re=/(전세|월세)\s*((?:\d+(?:\.\d+)?억)?(?:[ \t]*(?![\d,]+\s*(?:㎡|m|층|평|동))\d[\d,]*천?)?만?)(?:[ \t]*\/[ \t]*(\d[\d,]*))?/g;
+  const out=[];
+  for(const m of text.matchAll(re)){
+    const dep=won(m[2]),rent=m[3]?won(m[3]):0;
+    if(m[1]==='전세'?dep>=1000&&!m[3]:dep>=0&&rent>0)out.push({dep,rent});
   }
-  $('gapNote').textContent=!a?'아파트를 선택하세요.':!m?'비교하려면 전용면적을 하나 고르세요.':!recent.length?'비교할 신규 실거래가 없습니다.':recent.length<3?'실거래가 3건 미만이라 참고만 하세요.':'';
-  $('askList').innerHTML=list.map((d,i)=>{
-    const c=ok?conv(d,r):NaN,p=(c/real-1)*100;
-    return `<tr><td>${d.rent?'월 '+korean(d.dep)+' / '+d.rent+'만':'전 '+korean(d.dep)}</td><td>${isFinite(c)?korean(c):'-'}</td><td class="${p>0?'bad':'ok'}">${isFinite(p)?(p>0?'+':'')+p.toFixed(1)+'%':'-'}</td><td><button class="del" type="button" data-i="${i}" aria-label="삭제">×</button></td></tr>`}).join('');
-  const dep=num('dep');
-  $('fair').textContent=isFinite(real)&&isFinite(dep)?(dep<real?`실거래 기준 적정 월세는 약 ${((real-dep)*r/1200).toFixed(1)}만원입니다.`:'보증금이 실거래 전세 환산액 이상입니다.'):'';
+  return out;
 }
-$('add').onclick=()=>{
+function addAsk(){
   const k=askKey();
-  if(!k||!$('area').value){$('addMsg').textContent='아파트와 전용면적을 먼저 고르세요.';return}
-  const bad=[],good=[];
-  $('paste').value.split('\n').filter(l=>l.trim()).forEach(l=>{const d=parseAsk(l);d?good.push(d):bad.push(l)});
-  asks[k]=(asks[k]||[]).concat(good);saveAsks();
-  $('paste').value=bad.join('\n');
-  $('addMsg').textContent=`${good.length}건 추가`+(bad.length?` · ${bad.length}줄은 형식을 읽지 못해 남겼습니다.`:'');
-  showDeals();
+  if(!k){$('addMsg').textContent='아파트를 먼저 선택하세요.';return}
+  const list=(asks[k]||[]).slice();let n=0;
+  extractAsks($('paste').value).forEach(d=>{if(!list.some(x=>x.dep===d.dep&&x.rent===d.rent)){list.push(d);n++}});
+  if(n){asks[k]=list;saveAsks();$('paste').value=''}
+  $('addMsg').textContent=n?`${n}건 추가 (같은 금액은 한 번만)`:'새로 추가할 전세·월세 금액을 찾지 못했습니다.';
+  showAsks();
+}
+const dbReq=()=>new Promise((ok,no)=>{const r=indexedDB.open('wolseShots',1);r.onupgradeneeded=()=>r.result.createObjectStore('s',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function db(mode,fn){const d=await dbReq();return new Promise((ok,no)=>{const t=d.transaction('s',mode),q=fn(t.objectStore('s'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=()=>no(t.error)})}
+async function showShots(){
+  const k=askKey();
+  try{
+    const all=k?(await db('readonly',s=>s.getAll())).filter(x=>x.k===k):[];
+    if(k!==askKey())return;
+    $('shots').innerHTML=all.map(x=>`<span class="shot"><img src="${x.img}" alt="매물 스크린샷" data-v="1"><button type="button" class="del" data-id="${x.id}" aria-label="스크린샷 삭제">×</button></span>`).join('');
+  }catch(e){$('shotMsg').textContent='이 화면에서는 스크린샷을 저장할 수 없습니다.'}
+}
+async function shrink(f){
+  const url=URL.createObjectURL(f),im=new Image();
+  try{im.src=url;await im.decode();
+    const r=Math.min(1,900/im.width),c=document.createElement('canvas');
+    c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75);
+  }finally{URL.revokeObjectURL(url)}
+}
+$('shot').onclick=e=>{if(!askKey()){e.preventDefault();$('shotMsg').textContent='아파트를 먼저 선택하세요.'}};
+$('shot').onchange=async()=>{
+  const k=askKey(),files=[...$('shot').files];$('shot').value='';if(!k)return;
+  try{for(const f of files){const img=await shrink(f);await db('readwrite',s=>s.add({k,img}))}$('shotMsg').textContent=`${files.length}장 저장`}
+  catch(e){$('shotMsg').textContent='스크린샷을 저장하지 못했습니다.'}
+  showShots();
 };
-$('askList').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;asks[askKey()].splice(+b.dataset.i,1);saveAsks();showDeals()};
-$('gu').onchange=fillDongs;$('dong').onchange=fillApts;$('load').onclick=loadApi;$('csv').onchange=loadCsv;$('find').oninput=fillApts;$('apt').onchange=fillAreas;$('area').onchange=showDeals;$('blank').onchange=showDeals;$('rate').oninput=showDeals;$('dep').oninput=showDeals;
+$('shots').onclick=async e=>{
+  const b=e.target.closest('button[data-id]');
+  if(b){await db('readwrite',s=>s.delete(+b.dataset.id));showShots();return}
+  if(e.target.dataset.v){$('viewImg').src=e.target.src;$('view').hidden=false}
+};
+$('view').onclick=()=>$('view').hidden=true;
+function pickAsk(e){
+  const del=e.target.closest('button[data-d]');
+  if(del){asks[askKey()].splice(+del.dataset.d,1);saveAsks();showAsks();return}
+  const tr=e.target.closest('tr[data-a]');if(!tr)return;
+  const d=asks[askKey()][+tr.dataset.a];
+  if(d.rent){$('dep').value=d.dep.toLocaleString('ko-KR');$('offer').value=d.rent}
+  else $('jeonse').value=d.dep.toLocaleString('ko-KR');
+  $('dep').dispatchEvent(new Event('input'));
+  $('range').scrollIntoView({behavior:'smooth',block:'center'});
+}
+$('add').onclick=addAsk;$('askList').onclick=pickAsk;
+$('askList').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='TR')pickAsk(e)};
+function use(e){
+  const tr=e.target.closest('tr[data-i]');if(!tr)return;
+  const d=shown[+tr.dataset.i];
+  if(d.rent){$('dep').value=d.dep.toLocaleString('ko-KR');$('offer').value=d.rent}
+  else $('jeonse').value=d.dep.toLocaleString('ko-KR');
+  $('dep').dispatchEvent(new Event('input'));
+  $('range').scrollIntoView({behavior:'smooth',block:'center'});
+}
+['jList','wList'].forEach(i=>{$(i).onclick=use;$(i).onkeydown=e=>{if(e.key==='Enter')use(e)}});
+$('addApt').onclick=()=>{
+  const d={gu:guName(),dong:$('dong').value,apt:$('find').value.trim()};
+  if(!d.apt)return;
+  custom.push(d);try{localStorage.setItem('customApts',JSON.stringify(custom))}catch(e){}
+  fillApts();$('apt').value=aptKey(d);fillAreas();
+};
+$('gu').onchange=fillDongs;$('dong').onchange=fillApts;$('load').onclick=loadApi;$('csv').onchange=loadCsv;$('find').oninput=fillApts;$('apt').onchange=fillAreas;$('area').onchange=showDeals;$('blank').onchange=showDeals;
 try{$('key').value=localStorage.getItem('molitKey')||''}catch(e){}
 fillDongs();
+render();
 </script>
 </body>
 </html>
