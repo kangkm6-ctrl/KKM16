@@ -74,6 +74,7 @@ label.go{cursor:pointer;color:var(--accent)}
 .shot img{display:block;width:72px;height:96px;object-fit:cover;border:1px solid var(--line);border-radius:6px;cursor:pointer}
 #view{position:fixed;inset:0;background:#000d;overflow:auto;padding:12px;z-index:9}
 #view img{display:block;max-width:100%;margin:auto}
+.hg{display:flex;align-items:center;justify-content:center;gap:8px}
 </style>
 </head>
 <body>
@@ -107,7 +108,8 @@ label.go{cursor:pointer;color:var(--accent)}
   <div class="small">거래를 누르면 계산기에 금액이 들어갑니다. 호가 매물이 아닌 신고된 실거래이며, 신고 기한 때문에 최근 계약은 늦게 보일 수 있습니다.</div>
   <h2 style="margin-top:10px">현재 매물</h2>
   <div class="two"><a class="go" id="navJ" target="_blank" rel="noopener">전세 매물 보기 ↗</a><a class="go" id="navW" target="_blank" rel="noopener">월세 매물 보기 ↗</a></div>
-  <label class="go" for="shot">📷 매물 스크린샷 저장</label>
+  <a class="go hg" id="hogang" href="https://hogangnono.com" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#5b3fd1"/><path d="M8 25V11l8-5 8 5v14z" fill="#fff"/><path d="M11.500 13h3v3h-3zm6 0h3v3h-3zm-6 6h3v3h-3zm6 0h3v3h-3z" fill="#5b3fd1"/></svg>호갱노노 열기 ↗</a>
+  <label class="go" for="shot">📷 스크린샷 고르기 (자동 읽기)</label>
   <input id="shot" type="file" accept="image/*" multiple hidden>
   <div id="shots"></div>
   <div class="small" id="shotMsg"></div>
@@ -236,7 +238,7 @@ async function loadApi(){
         if(items.length<1000)break;
       }
     }
-    deals=out;say(`${GU[code]} ${out.length.toLocaleString()}건을 불러왔습니다.`);fillDongs();
+    deals=out;say(`${GU[code]} ${out.length.toLocaleString()}건을 불러왔습니다.`);fillDongs();saveDeals();
   }catch(e){say('불러오지 못했습니다: '+(e.message||e)+' · CSV 파일로도 불러올 수 있습니다.')}
   $('load').disabled=false;
 }
@@ -261,7 +263,7 @@ async function loadCsv(){
   if(Object.values(k).some(v=>v<0)){say('국토부 아파트 전월세 CSV가 아니거나 필요한 열이 없습니다.');return}
   deals=rows.slice(h+1).filter(r=>r[k.apt]).map(r=>{const a=r[k.sgg].replace(/^부산광역시\s*/,'').split(/\s+/);return{gu:a[0],apt:r[k.apt],dong:a.slice(1).join(' '),area:Number(r[k.area]),date:r[k.ym]+r[k.day].padStart(2,'0'),dep:amt(r[k.dep]),rent:amt(r[k.rent]),floor:r[k.floor],type:r[k.type]}});
   if(!deals.some(d=>d.gu===guName())){const c=Object.keys(GU).find(c=>deals.some(d=>d.gu===GU[c]));if(c)$('gu').value=c}
-  say(`파일에서 ${deals.length.toLocaleString()}건을 불러왔습니다.`);fillDongs();
+  say(`파일에서 ${deals.length.toLocaleString()}건을 불러왔습니다.`);fillDongs();saveDeals();
 }
 const aptKey=d=>d.apt+(d.dong?' ('+d.dong+')':'');
 const guName=()=>GU[$('gu').value];
@@ -320,7 +322,7 @@ function showAsks(){
   const nm=a?a.replace(/^(.*) \((.*)\)$/,'$2 $1'):'부산 '+guName()+' 아파트';
   [['navJ','전세'],['navW','월세']].forEach(([id,t])=>$(id).href='https://search.naver.com/search.naver?query='+encodeURIComponent(nm.trim()+' '+t+' 매물'));
   showShots();
-  $('askList').innerHTML=(asks[askKey()]||[]).map((d,i)=>`<tr data-a="${i}" tabindex="0"><td>${d.rent?'월세':'전세'}</td><td>${korean(d.dep)}${d.rent?' / '+d.rent.toLocaleString()+'만':''}</td><td><button type="button" class="del" data-d="${i}" aria-label="삭제">×</button></td></tr>`).join('');
+  $('askList').innerHTML=(asks[askKey()]||[]).map((d,i)=>`<tr data-a="${i}" tabindex="0"><td>${d.rent?'월세':'전세'}${d.cap?' (캡처)':''}</td><td>${korean(d.dep)}${d.rent?' / '+d.rent.toLocaleString()+'만':''}</td><td><button type="button" class="del" data-d="${i}" aria-label="삭제">×</button></td></tr>`).join('');
 }
 function extractAsks(text){
   const re=/(전세|월세)\s*((?:\d+(?:\.\d+)?억)?(?:[ \t]*(?![\d,]+\s*(?:㎡|m|층|평|동))\d[\d,]*천?)?만?)(?:[ \t]*\/[ \t]*(\d[\d,]*))?/g;
@@ -361,7 +363,7 @@ async function shrink(f){
 $('shot').onclick=e=>{if(!askKey()){e.preventDefault();$('shotMsg').textContent='아파트를 먼저 선택하세요.'}};
 $('shot').onchange=async()=>{
   const k=askKey(),files=[...$('shot').files];$('shot').value='';if(!k)return;
-  try{for(const f of files){const img=await shrink(f);await db('readwrite',s=>s.add({k,img}))}$('shotMsg').textContent=`${files.length}장 저장`}
+  try{for(const f of files){const img=await shrink(f);await db('readwrite',s=>s.add({k,img}))}$('shotMsg').textContent=`${files.length}장 저장`;await showShots();await readShots(k,files)}
   catch(e){$('shotMsg').textContent='스크린샷을 저장하지 못했습니다.'}
   showShots();
 };
@@ -371,6 +373,39 @@ $('shots').onclick=async e=>{
   if(e.target.dataset.v){$('viewImg').src=e.target.src;$('view').hidden=false}
 };
 $('view').onclick=()=>$('view').hidden=true;
+$('hogang').onclick=()=>{
+  const n=$('apt').value.replace(/ \([^)]*\)$/,'');
+  if(!n)return;
+  try{navigator.clipboard.writeText(n).then(()=>$('shotMsg').textContent=`'${n}' 이름을 복사했습니다. 호갱노노 검색창에 붙여넣으세요.`,()=>{})}catch(e){}
+};
+// 스크린샷 글자에서 전월세 금액 찾기 (갱신 건 제외)
+function readShotText(text){
+  const out=[];
+  for(const raw of text.split('\n')){
+    if(/갱\s*신|매\s*매/.test(raw))continue;
+    const line=raw.replace(/(\d)\s*([,.])\s*(?=\d{3})/g,'$1,').replace(/(\d)\s+억/g,'$1억').replace(/\d{2,4}\.\s?\d{1,2}(\.\s?\d{1,2})?/g,' ');
+    const w=line.match(/((?:\d+억\s*)?\d[\d,]*|\d+억)\s*(?:만\s*원?)?\s*\/\s*(\d[\d,]*)(?!\s*층|[\d,])/);
+    if(w){const dep=won(w[1]),rent=won(w[2]);if(dep>=100&&rent>=5&&rent<2000){out.push({dep,rent});continue}}
+    const j=line.match(/(\d+)억(?:\s*(\d,\d{3}|\d{3,4}(?!\s*(?:㎡|층|세대))|\d천))?/);
+    if(j){const dep=won(j[1]+'억'+(j[2]||''));if(dep>0)out.push({dep,rent:0})}
+  }
+  return out;
+}
+const loadOcr=()=>window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';e.onload=ok;e.onerror=()=>{e.remove();no(new Error('load'))};document.head.appendChild(e)});
+async function readShots(k,files){
+  const msg=t=>$('shotMsg').textContent=t;
+  try{
+    msg('글자를 읽는 중입니다. 처음에는 시간이 걸립니다.');
+    await loadOcr();
+    const w=await Tesseract.createWorker(['kor','eng']);
+    let text='';
+    try{for(const f of files)text+=(await w.recognize(f)).data.text+'\n'}finally{await w.terminate()}
+    const list=(asks[k]||[]).slice();let n=0;
+    readShotText(text).forEach(d=>{if(!list.some(x=>x.dep===d.dep&&x.rent===d.rent)){list.push({...d,cap:1});n++}});
+    asks[k]=list;saveAsks();showAsks();
+    msg(n?`스크린샷에서 ${n}건을 읽었습니다. 사진과 금액이 맞는지 확인하세요.`:'새로 추가할 금액을 읽지 못했습니다. 사진의 글자를 복사해 붙여넣어 보세요.');
+  }catch(e){msg('글자 읽기를 실행하지 못했습니다. 사진의 글자를 복사해 붙여넣어 주세요.')}
+}
 function pickAsk(e){
   const del=e.target.closest('button[data-d]');
   if(del){asks[askKey()].splice(+del.dataset.d,1);saveAsks();showAsks();return}
@@ -402,6 +437,35 @@ $('gu').onchange=fillDongs;$('dong').onchange=fillApts;$('load').onclick=loadApi
 try{$('key').value=localStorage.getItem('molitKey')||''}catch(e){}
 fillDongs();
 render();
+
+// 마지막 입력과 자료를 저장했다가 다음 실행 때 복원
+const UI=['gu','dong','find','apt','area','paste','key'];
+let ready=false;
+function saveUI(){
+  if(!ready)return;
+  const o={blank:$('blank').checked};UI.forEach(i=>o[i]=$(i).value);
+  try{localStorage.setItem('ui',JSON.stringify(o))}catch(e){}
+}
+const dataReq=()=>new Promise((ok,no)=>{const r=indexedDB.open('wolseData',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function dataDo(mode,fn){const d=await dataReq();return new Promise((ok,no)=>{const t=d.transaction('s',mode),q=fn(t.objectStore('s'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>no(t.error)})}
+async function saveDeals(){
+  saveUI();
+  try{await dataDo('readwrite',st=>st.put({deals,at:Date.now()},'last'))}
+  catch(e){say($('status').textContent+' 이 기기에 저장하지는 못했습니다.')}
+}
+async function restore(){
+  let o={};try{o=JSON.parse(localStorage.getItem('ui')||'{}')||{}}catch(e){}
+  try{const x=await dataDo('readonly',st=>st.get('last'));
+    if(x&&!deals.length){deals=x.deals;say(`저장된 자료 ${deals.length.toLocaleString()}건 (${new Date(x.at).toLocaleDateString('ko-KR')} 저장)`)}
+  }catch(e){}
+  const set=i=>{if(typeof o[i]!=='string')return;const el=$(i);if(el.tagName!=='SELECT'||[...el.options].some(v=>v.value===o[i]))el.value=o[i]};
+  $('blank').checked=!!o.blank;set('paste');set('key');
+  set('gu');fillDongs();set('dong');set('find');fillApts();set('apt');fillAreas();set('area');showDeals();
+  ready=true;
+}
+['input','change','click'].forEach(t=>document.addEventListener(t,()=>setTimeout(saveUI)));
+window.addEventListener('pagehide',saveUI);
+restore();
 </script>
 </body>
 </html>
