@@ -326,7 +326,7 @@ function showAsks(){
   showShots();
   const all=(asks[askKey()]||[]).map((d,i)=>({d,i}));
   const rows=isW=>all.filter(x=>(x.d.rent>0)===isW).sort((x,y)=>(y.d.date||'').localeCompare(x.d.date||'')).slice(0,5).map(({d,i})=>
-    `<tr data-a="${i}" tabindex="0"><td>${d.date||'-'}</td><td>${d.area?d.area+'㎡':'-'} · ${d.floor?d.floor+'층':'-'}</td><td>${korean(d.dep)}${isW?' / '+d.rent.toLocaleString()+'만':''}</td><td><button type="button" class="del" data-d="${i}" aria-label="삭제">×</button></td></tr>`
+    `<tr data-a="${i}" tabindex="0"><td>${d.date||'-'}</td><td>${d.area?d.area+(/\D$/.test(d.area)?'':'㎡'):'-'} · ${d.floor?d.floor+'층':'-'}</td><td>${korean(d.dep)}${isW?' / '+d.rent.toLocaleString()+'만':''}</td><td><button type="button" class="del" data-d="${i}" aria-label="삭제">×</button></td></tr>`
   ).join('')||`<tr><td colspan="4">${a?'해당하는 매물이 없습니다.':'아파트를 선택하세요.'}</td></tr>`;
   $('aJ').innerHTML=rows(false);$('aW').innerHTML=rows(true);
 }
@@ -424,18 +424,75 @@ function readShotText(text){
   return out;
 }
 const loadOcr=()=>window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';e.onload=ok;e.onerror=()=>{e.remove();no(new Error('load'))};document.head.appendChild(e)});
+// 표 형태 화면(계약일·면적·가격): 계약일을 기준으로 한 행씩 잘라 읽기
+async function toCanvas(file){
+  const url=URL.createObjectURL(file),im=new Image();
+  try{im.src=url;await im.decode();
+    const r=1242/im.width,c=document.createElement('canvas');
+    c.width=1242;c.height=Math.round(im.height*r);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c;
+  }finally{URL.revokeObjectURL(url)}
+}
+function crop(src,x,y,w,h){
+  const c=document.createElement('canvas');c.width=w+24;c.height=h+24;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,x,y,w,h,12,12,w,h);return c;
+}
+// 가격 옆 회색 배지(갱신·재계약) 감지
+function hasBadge(c){
+  const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;
+  for(let i=0;i<d.length;i+=4)if(d[i]>=236&&d[i]<=249&&Math.abs(d[i]-d[i+2])<8)n++;
+  return n>2000;
+}
+function priceOf(t){
+  t=t.replace(/\s/g,'').replace(/(\d)\.(?=\d{3})/g,'$1,');
+  const w=t.match(/((?:\d+억)?[\d,]*)\/(\d[\d,]*)/);
+  if(w){const dep=won(w[1]),rent=won(w[2]);return dep>=0&&rent>0?{dep,rent}:null}
+  const j=t.match(/\d+억[\d,]*/);if(j){const dep=won(j[0]);return dep>0?{dep,rent:0}:null}
+  return null;
+}
+async function readTable(worker,file){
+  const c=await toCanvas(file),W=c.width;
+  await worker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
+  const {data}=await worker.recognize(c,{},{text:true,blocks:true});
+  const words=(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(q=>q.lines.flatMap(l=>l.words)));
+  const dates=words.filter(w=>w.bbox.x0<W*.3).map(w=>({m:w.text.match(/^(\d{2})[.,]?(\d{2})[.,]?(\d{2})$/),y:(w.bbox.y0+w.bbox.y1)/2})).filter(a=>a.m).sort((a,b)=>a.y-b.y);
+  if(dates.length<2)return{text:data.text};
+  const gaps=dates.slice(1).map((a,i)=>a.y-dates[i].y).sort((a,b)=>a-b),g=gaps[Math.floor((gaps.length-1)/2)];
+  const items=[];let renew=0,unread=0;
+  await worker.setParameters({tessedit_pageseg_mode:'7'});
+  const read=async cv=>(await worker.recognize(cv)).data.text;
+  for(const a of dates){
+    const top=Math.round(a.y-g*.39),h=Math.round(g*.37);
+    if(top<0||a.y>c.height)continue;
+    const pc=crop(c,Math.round(W*.5),top,Math.round(W*.47),h),pt=await read(pc);
+    if(RENEW.test(pt)||(hasBadge(pc)&&!/신\s*규/.test(pt))){renew++;continue}
+    const price=priceOf(pt);if(!price){unread++;continue}
+    await worker.setParameters({tessedit_char_whitelist:'0123456789ABCDEFGH'});
+    const at=(await read(crop(c,Math.round(W*.28),Math.round(a.y-g*.2),Math.round(W*.2),Math.round(g*.4)))).replace(/\s/g,'');
+    await worker.setParameters({tessedit_char_whitelist:''});
+    const ft=await read(crop(c,Math.round(W*.75),Math.round(a.y+g*.03),Math.round(W*.22),h));
+    // 타입 글자 C·B가 0·8로 읽히는 경우 보정
+    const area=at.replace(/^(\d{3})0$/,'$1C').replace(/^(\d{3})8$/,'$1B').match(/^\d{2,3}[A-H]?/),floor=ft.replace(/\s/g,'').match(/^\D{0,2}?(\d{1,2})/);
+    items.push({...price,date:a.m[1]+'.'+a.m[2]+'.'+a.m[3],area:area?area[0]:'',floor:floor?floor[1]:''});
+  }
+  return{items,renew,unread};
+}
 async function readShots(k,files){
   const msg=t=>$('shotMsg').textContent=t;
   try{
     msg('글자를 읽는 중입니다. 처음에는 시간이 걸립니다.');
     await loadOcr();
     const w=await Tesseract.createWorker(['kor','eng']);
-    let text='';
-    try{for(const f of files)text+=(await w.recognize(f)).data.text+'\n'}finally{await w.terminate()}
-    const list=(asks[k]||[]).slice();let n=0;
-    n=addItems(list,readShotText(text),true);
+    let items=[],renew=0,unread=0,split=0;
+    try{for(const f of files){
+      const r=await readTable(w,f);
+      if(r.items){items=items.concat(r.items);renew+=r.renew;unread+=r.unread}
+      else{items=items.concat(readShotText(r.text));renew+=skipped;split+=loose}
+    }}finally{await w.terminate()}
+    const list=(asks[k]||[]).slice();
+    const n=addItems(list,items,true);
     asks[k]=list;saveAsks();showAsks();
-    msg((n?`스크린샷에서 ${n}건을 읽었습니다. 사진과 금액이 맞는지 확인하세요.`:'새로 추가할 금액을 읽지 못했습니다. 사진의 글자를 복사해 붙여넣어 보세요.')+(skipped?` 갱신·재계약 ${skipped}건은 제외했습니다.`:'')+(loose?' 갱신 표시가 금액과 다른 줄에 있어, 섞였는지 사진으로 확인해 ×로 지워 주세요.':''));
+    msg((n?`스크린샷에서 ${n}건을 읽었습니다. 사진과 금액이 맞는지 확인하세요.`:'새로 추가할 금액을 읽지 못했습니다.')+(renew?` 갱신·재계약 ${renew}건은 제외했습니다.`:'')+(unread?` ${unread}행은 읽지 못했습니다.`:'')+(split?' 갱신 표시가 다른 줄에 있으니 섞였는지 확인하세요.':''));
   }catch(e){msg('글자 읽기를 실행하지 못했습니다. 사진의 글자를 복사해 붙여넣어 주세요.')}
 }
 function pickAsk(e){
