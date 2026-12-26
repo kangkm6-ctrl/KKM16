@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<title>적정 월세 계산기</title>
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#17211c;--sub:#5d6a63;--line:#dde2dc;--accent:#0f6b50;--soft:#e4f0ea;--warn:#b23a2b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111512;--card:#1a201c;--ink:#e8eee9;--sub:#9aa8a0;--line:#2e3832;--accent:#5cc9a3;--soft:#1f3329;--warn:#ff8a78;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111512;--card:#1a201c;--ink:#e8eee9;--sub:#9aa8a0;--line:#2e3832;--accent:#5cc9a3;--soft:#1f3329;--warn:#ff8a78;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:22px;margin:4px 0 14px}
+h2{font-size:16px;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:14px;color:var(--sub);margin:10px 0 4px}
+label:first-of-type{margin-top:0}
+.in{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.in:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--soft)}
+input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font-family:inherit;font-size:20px;font-weight:600;padding:11px 0;text-align:right;outline:0}
+.u{color:var(--sub);font-size:14px}
+.won{font-size:13px;color:var(--sub);text-align:right;min-height:20px}
+.big{background:var(--soft);border-color:var(--accent);text-align:center}
+.big .v{font-size:36px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.small{font-size:13px;color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--sub);font-weight:500;font-size:13px}
+.verdict{margin-top:8px;font-weight:700}
+.bad{color:var(--warn)}
+.ok{color:var(--accent)}
+select,button,.full{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;font-size:16px}
+button{background:var(--accent);color:var(--card);font-weight:700;margin-top:8px;cursor:pointer}
+button:disabled{opacity:.5}
+.chk{display:flex;gap:8px;align-items:center}
+.chk input{flex:0;width:18px;height:18px}
+tbody.pick tr{cursor:pointer}
+.go{display:block;text-align:center;text-decoration:none;color:var(--accent);background:var(--soft);border:1px solid var(--accent);border-radius:10px;padding:11px;margin-top:8px;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1><img src="apple-touch-icon.png" alt="" width="40" height="40" style="vertical-align:middle;border-radius:10px;margin-right:10px">적정 월세 계산기</h1>
+
+<section>
+  <h2>아파트 최근 신규 계약 (재계약 제외)</h2>
+  <a class="go" href="https://www.data.go.kr/data/15126474/openapi.do" target="_blank" rel="noopener">인증키 신청 바로가기 ↗</a>
+  <label for="key">data.go.kr 인증키 (아파트 전월세 실거래가)</label>
+  <input class="full" id="key" type="password" autocomplete="off">
+  <label for="gu">구·군</label>
+  <select id="gu"></select>
+  <label for="dong">동</label>
+  <select id="dong"></select>
+  <button id="load" type="button">최근 12개월 불러오기</button>
+  <a class="go" href="https://rt.molit.go.kr/pt/xls/xls.do?mobileAt=" target="_blank" rel="noopener">국토부 CSV 받기 바로가기 ↗</a>
+  <div class="small">아파트 · 전월세 · 부산광역시를 선택해 CSV로 받으세요.</div>
+  <label for="csv">또는 국토부에서 받은 전월세 CSV 파일</label>
+  <input class="full" id="csv" type="file" accept=".csv">
+  <div class="small" id="status" aria-live="polite"></div>
+  <label for="find">아파트 이름 검색</label>
+  <input class="full" id="find" type="search">
+  <label for="apt">아파트 선택</label>
+  <select id="apt"></select>
+  <label for="area">전용면적</label>
+  <select id="area"></select>
+  <label class="chk"><input type="checkbox" id="blank"> 계약구분 미기재도 포함 (재계약이 섞일 수 있음)</label>
+  <h2 style="margin-top:14px">전세 최근 5건</h2>
+  <table><thead><tr><th>계약일</th><th>면적·층</th><th>전세금</th></tr></thead><tbody class="pick" id="jList"></tbody></table>
+  <h2 style="margin-top:14px">월세 최근 5건</h2>
+  <table><thead><tr><th>계약일</th><th>면적·층</th><th>보증금 / 월세</th></tr></thead><tbody class="pick" id="wList"></tbody></table>
+  <div class="small">거래를 누르면 계산기에 금액이 들어갑니다. 호가 매물이 아닌 신고된 실거래이며, 신고 기한 때문에 최근 계약은 늦게 보일 수 있습니다.</div>
+</section>
+
+<section>
+  <label for="jeonse">전세금</label>
+  <div class="in"><input id="jeonse" inputmode="numeric" value="30,000"><span class="u">만원</span></div>
+  <div class="won" id="jeonseWon"></div>
+  <label for="dep">월세 보증금</label>
+  <div class="in"><input id="dep" inputmode="numeric" value="3,000"><span class="u">만원</span></div>
+  <div class="won" id="depWon"></div>
+</section>
+
+<section class="big" aria-live="polite">
+  <div class="small">적정 월세 범위</div>
+  <div class="v" id="range">-</div>
+  <div class="small" id="rangeNote"></div>
+</section>
+
+<section>
+  <h2>계산 기준</h2>
+  <label for="base">한국은행 기준금리</label>
+  <div class="in"><input id="base" inputmode="decimal" value="3.25"><span class="u">%</span></div>
+  <div class="small" id="capNote"></div>
+  <label for="cost">내 자금 금리 (전세대출 또는 예금 금리)</label>
+  <div class="in"><input id="cost" inputmode="decimal" value="4.0"><span class="u">%</span></div>
+  <div class="small">4.0%는 예시값입니다. 실제 적용받는 금리로 바꾸세요.</div>
+</section>
+
+<section>
+  <h2>제시받은 월세 검토</h2>
+  <label for="offer">월세 (위 보증금 기준)</label>
+  <div class="in"><input id="offer" inputmode="decimal" placeholder="예: 120"><span class="u">만원</span></div>
+  <div class="verdict" id="verdict"></div>
+</section>
+
+<section>
+  <h2>보증금별 월세</h2>
+  <table>
+    <thead><tr><th>보증금</th><th>내 금리 기준</th><th>법정 상한</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</section>
+
+<p class="small">법정 상한은 '연 10%'와 '기준금리 + 2%p' 중 낮은 값이며, 계약 기간 중이나 갱신 때 보증금을 월세로 바꾸는 경우에 적용됩니다. 신규 계약은 시세에 따라 합의합니다. 기준금리 3.25%는 2026년 11월 26일 결정 기준입니다.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ids=['jeonse','dep','base','cost','offer'];
+const num=id=>{const v=parseFloat($(id).value.replace(/,/g,''));return isFinite(v)&&v>=0?v:NaN};
+const money=v=>v.toLocaleString('ko-KR',{maximumFractionDigits:1})+'만원';
+const korean=v=>{if(!isFinite(v))return'';const e=Math.floor(v/10000),m=Math.round(v%10000);return((e?e+'억 ':'')+(m?m.toLocaleString()+'만':'')||'0')+'원'};
+const monthly=(j,d,r)=>Math.max(0,j-d)*r/100/12;
+
+function render(){
+  const j=num('jeonse'),d=num('dep'),b=num('base'),c=num('cost'),o=num('offer');
+  $('jeonseWon').textContent=korean(j);
+  $('depWon').textContent=korean(d);
+  const cap=isFinite(b)?Math.min(10,b+2):NaN;
+  $('capNote').textContent=isFinite(cap)?`법정 전환율 상한: ${+cap.toFixed(2)}%`:'';
+  $('verdict').textContent='';$('rows').innerHTML='';
+  if(![j,d,cap,c].every(isFinite)||d>j){
+    $('range').textContent='-';
+    $('rangeNote').textContent=d>j?'월세 보증금이 전세금보다 큽니다.':'값을 모두 입력해 주세요.';
+    return;
+  }
+  const a=monthly(j,d,c),m=monthly(j,d,cap),lo=Math.min(a,m);
+  const f=v=>v.toLocaleString('ko-KR',{maximumFractionDigits:1});
+  $('range').textContent=c<cap?`${f(lo)}~${f(m)}만원`:money(m);
+  $('rangeNote').textContent=c<cap
+    ?`아래값: 내 금리 ${c}% · 위값: 법정 상한 ${+cap.toFixed(2)}%`
+    :`내 금리가 상한 이상이라 상한(${+cap.toFixed(2)}%) 월세가 전세보다 유리하거나 같습니다.`;
+
+  if(isFinite(o)){
+    const el=$('verdict');
+    if(j===d){el.textContent='전환하는 금액이 없어 비교할 수 없습니다.';el.className='verdict'}
+    else{
+      const rate=o*12/(j-d)*100;
+      const over=o>m+0.0001;
+      const msg=over?`상한보다 월 ${money(o-m)} 많습니다.`
+        :o>a?'상한 이내지만, 내 금리로는 전세가 유리합니다.'
+        :'상한 이내이고, 전세보다 부담이 적거나 같습니다.';
+      el.textContent=`실제 전환율 ${rate.toFixed(2)}% · ${msg}`;
+      el.className='verdict '+(over||o>a?'bad':'ok');
+    }
+  }
+  const list=[...new Set([0,.1,.2,.3,.5,.7].map(p=>Math.round(j*p/100)*100).concat(d))].filter(v=>v<=j).sort((x,y)=>x-y);
+  $('rows').innerHTML=list.map(v=>`<tr><td>${korean(v)}</td><td>${money(monthly(j,v,c))}</td><td>${money(monthly(j,v,cap))}</td></tr>`).join('');
+}
+
+try{const s=JSON.parse(localStorage.getItem('wolse')||'{}');ids.forEach(i=>{if(typeof s[i]==='string')$(i).value=s[i]})}catch(e){}
+ids.forEach(i=>{
+  $(i).addEventListener('input',()=>{
+    render();
+    try{localStorage.setItem('wolse',JSON.stringify(Object.fromEntries(ids.map(k=>[k,$(k).value]))))}catch(e){}
+  });
+});
+['jeonse','dep'].forEach(i=>$(i).addEventListener('blur',()=>{const v=num(i);if(isFinite(v))$(i).value=v.toLocaleString('ko-KR')}));
+const GU={26110:'중구',26140:'서구',26170:'동구',26200:'영도구',26230:'부산진구',26260:'동래구',26290:'남구',26320:'북구',26350:'해운대구',26380:'사하구',26410:'금정구',26440:'강서구',26470:'연제구',26500:'수영구',26530:'사상구',26710:'기장군'};
+let deals=[],shown=[];
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const amt=t=>Number(String(t||'0').replace(/,/g,''))||0;
+const say=t=>$('status').textContent=t;
+$('gu').innerHTML=Object.entries(GU).sort((a,b)=>a[1].localeCompare(b[1],'ko')).map(([c,n])=>`<option value="${c}"${n==='해운대구'?' selected':''}>${n}</option>`).join('');
+
+async function loadApi(){
+  let key=$('key').value.trim();
+  if(!key){say('인증키를 입력하세요.');return}
+  try{if(key.includes('%'))key=decodeURIComponent(key)}catch(e){}
+  try{localStorage.setItem('molitKey',key)}catch(e){}
+  const out=[],now=new Date(),code=$('gu').value;
+  $('load').disabled=true;
+  try{
+    for(let i=0;i<12;i++){
+      const d=new Date(now.getFullYear(),now.getMonth()-i,1),ym=''+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0');
+      say(`불러오는 중 ${i+1}/12`);
+      for(let page=1;;page++){
+        const res=await fetch('https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent?'+new URLSearchParams({serviceKey:key,LAWD_CD:code,DEAL_YMD:ym,pageNo:page,numOfRows:1000}));
+        const x=new DOMParser().parseFromString(await res.text(),'text/xml');
+        const t=(el,n)=>(el.getElementsByTagName(n)[0]?.textContent||'').trim();
+        const rc=t(x,'resultCode');
+        if(!res.ok||!/^0+$/.test(rc))throw new Error(t(x,'resultMsg')||t(x,'returnAuthMsg')||'응답 '+res.status);
+        const items=[...x.getElementsByTagName('item')];
+        items.forEach(e=>out.push({gu:GU[code],apt:t(e,'aptNm'),dong:t(e,'umdNm'),area:Number(t(e,'excluUseAr')),date:t(e,'dealYear')+t(e,'dealMonth').padStart(2,'0')+t(e,'dealDay').padStart(2,'0'),dep:amt(t(e,'deposit')),rent:amt(t(e,'monthlyRent')),floor:t(e,'floor'),type:t(e,'contractType')}));
+        if(items.length<1000)break;
+      }
+    }
+    deals=out;say(`${GU[code]} ${out.length.toLocaleString()}건을 불러왔습니다.`);fillDongs();
+  }catch(e){say('불러오지 못했습니다: '+(e.message||e)+' · CSV 파일로도 불러올 수 있습니다.')}
+  $('load').disabled=false;
+}
+
+function splitLine(l){
+  const out=[];let cur='',q=false;
+  for(let i=0;i<l.length;i++){const c=l[i];
+    if(c==='"'){if(q&&l[i+1]==='"'){cur+='"';i++}else q=!q}
+    else if(c===','&&!q){out.push(cur.trim());cur=''}
+    else cur+=c}
+  out.push(cur.trim());return out;
+}
+async function loadCsv(){
+  const f=$('csv').files[0];if(!f)return;
+  const buf=await f.arrayBuffer();
+  let text;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){text=new TextDecoder('euc-kr').decode(buf)}
+  const rows=text.split(/\r?\n/).map(splitLine);
+  const h=rows.findIndex(r=>r.includes('단지명'));
+  const col=n=>h<0?-1:rows[h].findIndex(c=>c.startsWith(n));
+  const k={sgg:col('시군구'),apt:col('단지명'),area:col('전용면적'),ym:col('계약년월'),day:col('계약일'),dep:col('보증금'),rent:col('월세'),floor:col('층'),type:col('계약구분')};
+  if(Object.values(k).some(v=>v<0)){say('국토부 아파트 전월세 CSV가 아니거나 필요한 열이 없습니다.');return}
+  deals=rows.slice(h+1).filter(r=>r[k.apt]).map(r=>{const a=r[k.sgg].replace(/^부산광역시\s*/,'').split(/\s+/);return{gu:a[0],apt:r[k.apt],dong:a.slice(1).join(' '),area:Number(r[k.area]),date:r[k.ym]+r[k.day].padStart(2,'0'),dep:amt(r[k.dep]),rent:amt(r[k.rent]),floor:r[k.floor],type:r[k.type]}});
+  if(!deals.some(d=>d.gu===guName())){const c=Object.keys(GU).find(c=>deals.some(d=>d.gu===GU[c]));if(c)$('gu').value=c}
+  say(`파일에서 ${deals.length.toLocaleString()}건을 불러왔습니다.`);fillDongs();
+}
+const aptKey=d=>d.apt+' ('+d.dong+')';
+const guName=()=>GU[$('gu').value];
+const inArea=d=>d.gu===guName()&&(!$('dong').value||d.dong===$('dong').value);
+function fillDongs(){
+  const list=[...new Set(deals.filter(d=>d.gu===guName()).map(d=>d.dong))].sort((a,b)=>a.localeCompare(b,'ko'));
+  $('dong').innerHTML='<option value="">전체 동</option>'+list.map(v=>`<option>${esc(v)}</option>`).join('');
+  fillApts();
+}
+function fillApts(){
+  const q=$('find').value.replace(/\s/g,'');
+  const list=[...new Set(deals.filter(inArea).map(aptKey))].filter(a=>a.replace(/\s/g,'').includes(q)).sort((a,b)=>a.localeCompare(b,'ko'));
+  $('apt').innerHTML=`<option value="">${deals.some(inArea)?list.length+'개 단지에서 선택':'먼저 자료를 불러오세요'}</option>`+list.map(a=>`<option>${esc(a)}</option>`).join('');
+  if(q&&list.length===1)$('apt').selectedIndex=1;
+  fillAreas();
+}
+function fillAreas(){
+  const a=$('apt').value;
+  const areas=[...new Set(deals.filter(d=>inArea(d)&&aptKey(d)===a).map(d=>Math.floor(d.area)))].sort((x,y)=>x-y);
+  $('area').innerHTML='<option value="">전체 면적</option>'+areas.map(v=>`<option value="${v}">전용 ${v}㎡</option>`).join('');
+  showDeals();
+}
+function showDeals(){
+  const a=$('apt').value,m=$('area').value,blank=$('blank').checked;
+  const base=deals.filter(d=>inArea(d)&&aptKey(d)===a&&(!m||Math.floor(d.area)===+m)&&(d.type==='신규'||(blank&&(!d.type||d.type==='-')))).sort((x,y)=>y.date.localeCompare(x.date));
+  shown=[];
+  const rows=isW=>base.filter(d=>(d.rent>0)===isW).slice(0,5).map(d=>{
+    const i=shown.push(d)-1;
+    return `<tr data-i="${i}" tabindex="0"><td>${d.date.slice(2,4)}.${d.date.slice(4,6)}.${d.date.slice(6)}</td><td>${Math.floor(d.area)}㎡ · ${esc(d.floor)}층</td><td>${korean(d.dep)}${isW?' / '+d.rent.toLocaleString()+'만':''}</td></tr>`;
+  }).join('')||`<tr><td colspan="3">${a?'해당하는 신규 계약이 없습니다.':'아파트를 선택하세요.'}</td></tr>`;
+  $('jList').innerHTML=rows(false);$('wList').innerHTML=rows(true);
+}
+function use(e){
+  const tr=e.target.closest('tr[data-i]');if(!tr)return;
+  const d=shown[+tr.dataset.i];
+  if(d.rent){$('dep').value=d.dep.toLocaleString('ko-KR');$('offer').value=d.rent}
+  else $('jeonse').value=d.dep.toLocaleString('ko-KR');
+  $('dep').dispatchEvent(new Event('input'));
+  $('range').scrollIntoView({behavior:'smooth',block:'center'});
+}
+['jList','wList'].forEach(i=>{$(i).onclick=use;$(i).onkeydown=e=>{if(e.key==='Enter')use(e)}});
+$('gu').onchange=fillDongs;$('dong').onchange=fillApts;$('load').onclick=loadApi;$('csv').onchange=loadCsv;$('find').oninput=fillApts;$('apt').onchange=fillAreas;$('area').onchange=showDeals;$('blank').onchange=showDeals;
+try{$('key').value=localStorage.getItem('molitKey')||''}catch(e){}
+fillDongs();
+render();
+</script>
+</body>
+</html>
